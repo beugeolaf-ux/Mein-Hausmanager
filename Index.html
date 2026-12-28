@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172b35">
+<title>Mein Hausmanager</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f3;color:#20313a;font-family:Arial,sans-serif}
+header{background:#172b35;color:white;padding:25px 18px}
+header h1{margin:0;font-size:25px}
+header p{color:#c5d5d9}
+main{padding:15px;max-width:650px;margin:auto}
+.card{background:white;border-radius:14px;padding:17px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
+h2{font-size:18px;margin-top:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.value{font-size:23px;font-weight:bold;margin-top:9px}
+small{color:#68777c}
+input,button{width:100%;padding:13px;border-radius:9px;font-size:16px;margin-top:8px}
+input{border:1px solid #ccd5d8}
+button{border:0;background:#176c63;color:white;font-weight:bold}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+nav button{flex:1}
+.section{display:none}
+.section.active{display:block}
+footer{text-align:center;padding:20px;color:#68777c}
+.entry{border-bottom:1px solid #ddd;padding:10px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>🏡 Mein Hausmanager</h1>
+<p>Meine persönliche Energiezentrale</p>
+</header>
+<main>
+<nav>
+<button onclick="showSection('home')">Übersicht</button>
+<button onclick="showSection('energy')">Energie</button>
+<button onclick="showSection('heating')">Heizung</button>
+<button onclick="showSection('service')">Wartung</button>
+</nav>
+
+<section id="home" class="section active">
+<div class="card">
+<h2>Dein Zuhause</h2>
+150 m² Wohnfläche<br>
+Weishaupt WTC-GW 15-B
+</div>
+<div class="grid">
+<div class="card">🔥 Gasverbrauch
+<div class="value">32.000</div>
+<small>kWh pro Jahr</small>
+</div>
+<div class="card">⚡ Stromverbrauch
+<div class="value">2.700</div>
+<small>kWh pro Jahr</small>
+</div>
+<div class="card">☀️ PV-Anlage
+<div class="value">1,8 kWp</div>
+<small>4 Module à 450 W</small>
+</div>
+<div class="card">🔋 Speicher
+<div class="value">Offen</div>
+<small>Später erweiterbar</small>
+</div>
+</div>
+<div class="card">
+<h2>Letzter Messwert</h2>
+<div id="latest">Noch keine Messwerte vorhanden.</div>
+</div>
+</section>
+
+<section id="energy" class="section">
+<div class="card">
+<h2>📊 Energie erfassen</h2>
+<label>Datum</label>
+<input type="date" id="date">
+<label>Gaszähler (kWh)</label>
+<input type="number" id="gas" placeholder="Zählerstand">
+<label>Stromzähler (kWh)</label>
+<input type="number" id="power" placeholder="Zählerstand">
+<label>PV-Erzeugung (kWh)</label>
+<input type="number" id="pv" placeholder="Erzeugung">
+<button onclick="saveMeasurements()">Messwerte speichern</button>
+</div>
+<div class="card">
+<h2>Messwert-Historie</h2>
+<div id="history"></div>
+</div>
+</section>
+
+<section id="heating" class="section">
+<div class="card">
+<h2>🔥 Heizungsanlage</h2>
+Weishaupt WTC-GW 15-B
+<p>Fußbodenheizung EG und Heizkörper OG</p>
+<p>Heizkurve: Steilheit 8,5</p>
+<p>Parallelverschiebung: +3,5 K</p>
+<p>Warmwasserspeicher: noch zu klären</p>
+</div>
+<div class="card">
+<h2>Raumtemperaturen</h2>
+<label>Erdgeschoss (°C)</label>
+<input type="number" id="eg" step="0.1">
+<label>Obergeschoss (°C)</label>
+<input type="number" id="og" step="0.1">
+<button onclick="saveTemperatures()">Temperaturen speichern</button>
+<div id="temps"></div>
+</div>
+</section>
+
+<section id="service" class="section">
+<div class="card">
+<h2>🔧 Wartung und Reparaturen</h2>
+<label>Eintrag</label>
+<input id="task" placeholder="z.B. Heizungswartung">
+<label>Datum</label>
+<input id="taskdate" type="date">
+<button onclick="addTask()">Eintrag speichern</button>
+<div id="tasks"></div>
+</div>
+</section>
+</main>
+<footer>Mein Hausmanager · Version 1.0</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const read = key => JSON.parse(localStorage.getItem(key) || "[]");
+const write = (key,data) => localStorage.setItem(key,JSON.stringify(data));
+
+function showSection(id){
+document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+$(id).classList.add("active");
+}
+
+function saveMeasurements(){
+const item={
+date:$("date").value,
+gas:$("gas").value,
+power:$("power").value,
+pv:$("pv").value
+};
+if(!item.date){alert("Bitte Datum eintragen.");return;}
+const data=read("measurements");
+data.push(item);
+write("measurements",data);
+renderMeasurements();
+alert("Messwerte gespeichert!");
+}
+
+function renderMeasurements(){
+const data=read("measurements");
+$("history").replaceChildren();
+data.slice().reverse().forEach(x=>{
+const p=document.createElement("p");
+p.className="entry";
+p.textContent=x.date+" | Gas: "+(x.gas||"-")+" kWh | Strom: "+(x.power||"-")+" kWh | PV: "+(x.pv||"-")+" kWh";
+$("history").appendChild(p);
+});
+$("latest").textContent=data.length?
+"Letzter Eintrag: "+data[data.length-1].date:
+"Noch keine Messwerte vorhanden.";
+}
+
+function saveTemperatures(){
+write("temperatures",[$("eg").value,$("og").value]);
+$("temps").textContent="EG: "+$("eg").value+" °C | OG: "+$("og").value+" °C";
+}
+
+function addTask(){
+const name=$("task").value.trim();
+if(!name){alert("Bitte einen Eintrag eingeben.");return;}
+const data=read("tasks");
+data.push({name,date:$("taskdate").value});
+write("tasks",data);
+$("task").value="";
+renderTasks();
+alert("Eintrag gespeichert!");
+}
+
+function renderTasks(){
+$("tasks").replaceChildren();
+read("tasks").forEach(x=>{
+const p=document.createElement("p");
+p.className="entry";
+p.textContent=x.date+" – "+x.name;
+$("tasks").appendChild(p);
+});
+}
+
+$("date").value=new Date().toISOString().slice(0,10);
+$("taskdate").value=$("date").value;
+renderMeasurements();
+renderTasks();
+</script>
+</body>
+</html>
